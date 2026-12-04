@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Changed in 3.3.3
 
 - Update @testing-library/jest-dom to 8
 
@@ -19,19 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.3.2] - 2026-11-26
 
-### Changed
+### Changed in 3.3.2
 
 - The night clock is twice as dim again, time and bubbles, so it barely lights a dark room
 
 ## [3.3.1] - 2026-11-26
 
-### Changed
+### Changed in 3.3.1
 
 - The night clock is twice as dim, both the time and the bubbles, so it stays easy on the eyes in a dark room
 
 ## [3.3.0] - 2026-11-25
 
-### Added
+### Added in 3.3.0
 
 - See your tasks in two wide columns on any screen wider than tall, like an Echo Show or a phone turned sideways
 - Get a moving screensaver after a pause without touch (60 seconds by default, editable in Settings): the What now logo bounces around with the number of tasks left, over colored bubbles that follow your progress from red to green, and a touch brings your tasks back
@@ -39,13 +39,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - At night the screensaver only shows the dimmed clock, even when tasks are left, from a start time to an end time (midnight to 7:00 by default, editable in Settings), then goes back to the count by itself
 - Go fullscreen with the first touch on a touch screen, held upright or sideways, or any time from the new Fullscreen item of the menu, which closes the menu once chosen
 
-### Changed
+### Changed in 3.3.0
 
 - Align the web manifest colors and the VS Code window colors on the theme color
 - Make the app icons from `public/logo.svg` with `build:assets`, full-bleed in the theme color, and list them in the web manifest
 - Rename the web app manifest to `manifest.webmanifest`, the standard extension
 
-### Fixed
+### Fixed in 3.3.0
 
 - Tasks due today are recomputed when the day changes, so a screen left on overnight no longer shows yesterday's tasks
 - One invalid setting no longer resets all the others (sync URL, webhook, name) when your data is loaded
