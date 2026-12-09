@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed in 3.3.3
+### Changed
 
 - Update @testing-library/jest-dom to 8
 
