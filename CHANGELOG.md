@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Update @testing-library/jest-dom to 8
+- Update the dependencies, pnpm to 12.28.0 and Node to 26.15.0, and override `glob`, `minimatch` and `ws` to fix their known advisories
+- Turn off the oxlint `vitest/padding-around-all` and `vitest/padding-around-expect-groups` rules and put a hyphen before the `@param` descriptions
 
 ## [3.3.3] - 2026-11-26
 

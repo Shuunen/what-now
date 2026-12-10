@@ -21,7 +21,7 @@ export const defaultAppData: AppData = { settings: defaultSettings, tasks: [] }
 
 /**
  * Recover the settings one field at a time, so a single invalid value only resets itself and never the sync url, the webhook or the name.
- * @param raw the unknown settings read from storage
+ * @param raw - the unknown settings read from storage
  * @returns valid settings, with the default value for each missing or invalid field
  */
 function recoverSettings(raw: unknown): Settings {
@@ -36,7 +36,7 @@ function recoverSettings(raw: unknown): Settings {
 /**
  * Best-effort recovery for a stored document that fails full validation: keeps each valid setting and
  * drops only the individual tasks that don't parse, so one corrupt task can't wipe every task.
- * @param raw the unknown data read from storage
+ * @param raw - the unknown data read from storage
  * @returns a valid AppData, keeping as much of the original data as possible
  */
 export function recoverAppData(raw: unknown): AppData {
@@ -57,7 +57,7 @@ export function recoverAppData(raw: unknown): AppData {
 
 /**
  * Safely parse a JSON string into a validated AppData
- * @param text the JSON string to parse
+ * @param text - the JSON string to parse
  * @returns an object with either the parsed data or a human-readable error
  */
 export function safeImportJson(text: string): { data: AppData } | { error: string } {
