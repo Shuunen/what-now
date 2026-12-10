@@ -2,7 +2,7 @@ import { objectSerialize } from 'shuutils'
 
 /**
  * Converts various data types to their string representation.
- * @param data the data to stringify
+ * @param data - the data to stringify
  * @returns the string representation of the data
  */
 export function stringify(data: unknown) {

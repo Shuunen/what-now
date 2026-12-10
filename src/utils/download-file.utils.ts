@@ -1,8 +1,8 @@
 /* v8 ignore start */
 /**
  * Download a file from a `Blob`, `File` or `MediaSource` instance.
- * @param file the file-like instance
- * @param fileName optional custom file name for the download
+ * @param file - the file-like instance
+ * @param fileName - optional custom file name for the download
  */
 export function downloadFile(file: Blob | MediaSource, fileName?: string) {
   const url = URL.createObjectURL(file)

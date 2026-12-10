@@ -10,11 +10,13 @@ function alignForSnap(content: unknown) {
   return shuutilsAlignForSnap(content).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/u, 'xxxx-xx-xx xx:xx:xx')
 }
 
-// Suppress unhandled errors to prevent Vitest from reporting them globally
+// Suppress unhandled errors to prevent Vitest from reporting them globally, the void marks the error as deliberately ignored
 process.on('uncaughtException', err => {
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator
   if (err) void err
 })
 process.on('unhandledRejection', err => {
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator
   if (err) void err
 })
 
@@ -54,6 +56,7 @@ async function waitForServerReady(timeout = 2000, start = Date.now()) {
 
 describe('server.cli.ts (integration)', () => {
   let proc: ChildProcess | undefined = undefined
+
   beforeAll(async () => {
     proc = startServer()
     await waitForServerReady()

@@ -1,6 +1,9 @@
 allowBuilds:
   bun: true
   esbuild: true
-minimumReleaseAgeExclude:
-  - convex-test@0.0.69 || 0.0.70 || 0.0.71
-  - knip@6.45.0
+# vite-plugin-pwa > workbox-build pins a glob and a minimatch with known advisories, remove when workbox-build ships patched ones
+# convex pins ws 8.21.0 which has a known advisory, remove when convex ships a patched one
+overrides:
+  glob: ^14.0.6
+  minimatch: ^11.0.8
+  ws: ^8.23.1
