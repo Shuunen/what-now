@@ -39,7 +39,7 @@
     "convex-test": "^0.0.76",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
-    "knip": "~6.54.0",
+    "knip": "~6.55.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
@@ -61,7 +61,7 @@
   ],
   "license": "GPL-3.0",
   "name": "@shuunen/what-now",
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "private": true,
   "repository": {
     "type": "git",
