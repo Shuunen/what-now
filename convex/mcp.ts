@@ -1,7 +1,7 @@
 import { invariant } from 'es-toolkit'
 import { api } from './_generated/api'
 import type { ActionCtx } from './_generated/server'
-import { capText, maxTaskTextLength, normalize, numberArg, rhythmArg, textArg } from './args'
+import { capText, dateArg, maxTaskTextLength, normalize, numberArg, rhythmArg, textArg } from './args'
 import { byCoachPriority, computeProgressPercent, dateIso10, daysAgoIso10, daysRecurrence, isTaskActive, overdueDays } from './recurrence'
 
 /** how many tasks `find_task` returns at most, keeping a spoken answer short */
@@ -75,6 +75,12 @@ export const tools: McpTool[] = [
     name: 'add_task',
   },
   { description: 'Mark a task as done today. A one-time task ("yes") is finished for good; a recurring one simply resets its clock.', inputSchema: schema({ id: idArg }, ['id']), name: 'complete_task' },
+  {
+    description:
+      'Correct the completion date of a task, e.g. when the user did it yesterday or last week but only says so now. Sets the date the task was last done, so its next due date is recomputed from it. The date cannot be in the future. Use complete_task for "done today".',
+    inputSchema: schema({ date: { description: 'The day the task was actually done, as YYYY-MM-DD, today or earlier.', type: 'string' }, id: idArg }, ['id', 'date']),
+    name: 'set_completion_date',
+  },
   { description: 'Undo a completion: the task becomes due again immediately.', inputSchema: schema({ id: idArg }, ['id']), name: 'uncomplete_task' },
   {
     description:
@@ -216,6 +222,12 @@ const handlers: Record<string, (input: ToolInput) => Promise<string>> = {
       }),
     )
   },
+  set_completion_date: withTask(async ({ args, ctx, task, tasks }) => {
+    const completedOn = dateArg(args.date, dateIso10())
+    const updated = await patchTask(ctx, task.id, { completedOn, isDone: task.once === 'yes' })
+    const after = tasks.map(item => (item.id === updated.id ? updated : item))
+    return JSON.stringify({ completionDateSet: summarize(updated), progressPercent: computeProgressPercent(after) })
+  }),
   set_reason: withTask(async ({ args, ctx, task }) => {
     const reason = capText(textArg(args.reason).trim())
     invariant(reason !== '', 'set_reason needs a non-empty reason')

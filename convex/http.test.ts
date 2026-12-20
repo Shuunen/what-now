@@ -65,7 +65,7 @@ describe('protocol', () => {
     const response = await rpc(t, 'tools/list')
     const body = (await response.json()) as { result: { tools: { name: string }[] } }
     const names = body.result.tools.map(tool => tool.name)
-    expect(names).toStrictEqual(['get_today', 'find_task', 'add_task', 'complete_task', 'uncomplete_task', 'defer_task', 'set_reason', 'update_task', 'delete_task'])
+    expect(names).toStrictEqual(['get_today', 'find_task', 'add_task', 'complete_task', 'set_completion_date', 'uncomplete_task', 'defer_task', 'set_reason', 'update_task', 'delete_task'])
   })
 
   it('D answers a notification with 202 and no body', async () => {
@@ -286,6 +286,51 @@ describe('complete_task', () => {
   it('D reports a helpful error for an unknown id', async () => {
     const t = convexTest(schema, modules)
     const result = await callTool(t, 'complete_task', { id: 'nope' })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('no task found')
+  })
+})
+
+describe('set_completion_date', () => {
+  it('A stores the given day and recomputes the due state from it', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ completedOn: daysAgoIso10(10), id: 'task-1', once: 'week' }))
+    await callTool(t, 'set_completion_date', { date: daysAgoIso10(2), id: 'task-1' })
+    const stored = await t.query(api.tasks.getAllTasks, {})
+    expect(stored[0]?.completedOn).toBe(daysAgoIso10(2))
+    const { value } = await callTool(t, 'get_today')
+    expect(value?.dueCount).toBe(0)
+  })
+
+  it('B finishes a one-time task', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ id: 'task-1', once: 'yes' }))
+    await callTool(t, 'set_completion_date', { date: daysAgoIso10(1), id: 'task-1' })
+    const stored = await t.query(api.tasks.getAllTasks, {})
+    expect(stored[0]?.isDone).toBe(true)
+  })
+
+  it('C refuses a date in the future', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ id: 'task-1', once: 'week' }))
+    const { isError, text } = await callTool(t, 'set_completion_date', { date: '2999-01-01', id: 'task-1' })
+    expect(isError).toBe(true)
+    expect(text).toContain('in the future')
+  })
+
+  it('D refuses a malformed or impossible date', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ id: 'task-1', once: 'week' }))
+    const bad = await callTool(t, 'set_completion_date', { date: 'yesterday', id: 'task-1' })
+    const impossible = await callTool(t, 'set_completion_date', { date: '2025-02-30', id: 'task-1' })
+    expect(bad.isError).toBe(true)
+    expect(impossible.isError).toBe(true)
+    expect(bad.text).toContain('not a valid date')
+  })
+
+  it('E reports a helpful error for an unknown id', async () => {
+    const t = convexTest(schema, modules)
+    const result = await callTool(t, 'set_completion_date', { date: dateIso10(), id: 'nope' })
     expect(result.isError).toBe(true)
     expect(result.text).toContain('no task found')
   })
