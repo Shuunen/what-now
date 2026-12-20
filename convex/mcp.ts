@@ -58,7 +58,13 @@ export const tools: McpTool[] = [
   },
   {
     description: 'Search every task by name or reason, including ones not due today, so a task the user mentions out loud can be resolved to its id. Use this when the user refers to something that was not in the get_today list.',
-    inputSchema: schema({ query: { description: 'Words to look for in the task name or reason, case- and accent-insensitive.', type: 'string' } }, ['query']),
+    inputSchema: schema(
+      {
+        includeDeleted: { description: 'Set to true to search only deleted tasks, to find the id of one to restore with restore_task. Defaults to false.', type: 'boolean' },
+        query: { description: 'Words to look for in the task name or reason, case- and accent-insensitive.', type: 'string' },
+      },
+      ['query'],
+    ),
     name: 'find_task',
   },
   {
@@ -102,6 +108,7 @@ export const tools: McpTool[] = [
     name: 'update_task',
   },
   { description: 'Soft-delete a task. It is hidden everywhere but kept in storage, so it stays recoverable. Always confirm with the user out loud before calling this.', inputSchema: schema({ id: idArg }, ['id']), name: 'delete_task' },
+  { description: 'Bring back a task deleted with delete_task, as it was. Get its id from the delete_task answer, or from find_task with includeDeleted set to true.', inputSchema: schema({ id: idArg }, ['id']), name: 'restore_task' },
 ]
 
 /**
@@ -206,7 +213,8 @@ const handlers: Record<string, (input: ToolInput) => Promise<string>> = {
   find_task: ({ args, tasks }) => {
     const query = normalize(textArg(args.query).trim())
     invariant(query !== '', 'find_task needs a non-empty query')
-    const matches = tasks.filter(task => task.deletedOn === '' && (normalize(task.name).includes(query) || normalize(task.reason ?? '').includes(query)))
+    const isDeleted = args.includeDeleted === true
+    const matches = tasks.filter(task => (task.deletedOn !== '') === isDeleted && (normalize(task.name).includes(query) || normalize(task.reason ?? '').includes(query)))
     return Promise.resolve(JSON.stringify({ matchCount: matches.length, matches: matches.slice(0, maxSearchResults).map(task => summarize(task)) }))
   },
   get_today: ({ tasks }) => {
@@ -221,6 +229,13 @@ const handlers: Record<string, (input: ToolInput) => Promise<string>> = {
         totalMinutes: due.reduce((total, task) => total + task.minutes, 0),
       }),
     )
+  },
+  restore_task: async ({ args, ctx, tasks }) => {
+    const id = textArg(args.id)
+    const deleted = tasks.find(candidate => candidate.id === id && candidate.deletedOn !== '')
+    invariant(deleted, `no deleted task found with id "${id}" — call find_task with includeDeleted set to true to get a real id`)
+    const restored = await ctx.runMutation(api.tasks.restoreTask, { id })
+    return JSON.stringify({ restored: summarize(restored) })
   },
   set_completion_date: withTask(async ({ args, ctx, task, tasks }) => {
     const completedOn = dateArg(args.date, dateIso10())

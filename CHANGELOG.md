@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added in 3.4.0
 
 - MCP server: new `set_completion_date` tool to correct the date a task was last done (today or earlier)
+- MCP server: new `restore_task` tool to bring back a deleted task, and `find_task` can now search deleted tasks with `includeDeleted`
 
 ## [3.3.3] - 2026-11-26
 

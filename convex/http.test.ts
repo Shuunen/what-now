@@ -65,7 +65,7 @@ describe('protocol', () => {
     const response = await rpc(t, 'tools/list')
     const body = (await response.json()) as { result: { tools: { name: string }[] } }
     const names = body.result.tools.map(tool => tool.name)
-    expect(names).toStrictEqual(['get_today', 'find_task', 'add_task', 'complete_task', 'set_completion_date', 'uncomplete_task', 'defer_task', 'set_reason', 'update_task', 'delete_task'])
+    expect(names).toStrictEqual(['get_today', 'find_task', 'add_task', 'complete_task', 'set_completion_date', 'uncomplete_task', 'defer_task', 'set_reason', 'update_task', 'delete_task', 'restore_task'])
   })
 
   it('D answers a notification with 202 and no body', async () => {
@@ -423,6 +423,47 @@ describe('delete_task', () => {
     const stored = await t.query(api.tasks.getAllTasks, {})
     expect(stored).toHaveLength(1)
     expect(stored[0]?.deletedOn).not.toBe('')
+  })
+})
+
+describe('restore_task', () => {
+  it('A brings a deleted task back, due again and with its data kept', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ completedOn: daysAgoIso10(30), id: 'task-1', name: 'cuisine', once: 'week' }))
+    await callTool(t, 'delete_task', { id: 'task-1' })
+    const { value } = await callTool(t, 'restore_task', { id: 'task-1' })
+    expect(value?.restored).toBeDefined()
+    const [stored] = await t.query(api.tasks.getAllTasks, {})
+    expect(stored?.deletedOn).toBe('')
+    expect(stored?.name).toBe('cuisine')
+    expect(stored?.completedOn).toBe(daysAgoIso10(30))
+    const today = await callTool(t, 'get_today')
+    expect(today.value?.dueCount).toBe(1)
+  })
+
+  it('B stamps the sync clock after the stored one', async () => {
+    const t = convexTest(schema, modules)
+    const syncedAt = '2999-01-01T00:00:00.000Z'
+    await t.mutation(api.tasks.upsertTask, taskArgs({ deletedOn: '2025-01-01T00:00:00.000Z', id: 'gone', syncedAt }))
+    await callTool(t, 'restore_task', { id: 'gone' })
+    const [stored] = await t.query(api.tasks.getAllTasks, {})
+    expect(stored?.syncedAt).not.toBe(syncedAt)
+    expect(Date.parse(stored?.syncedAt ?? '')).toBeGreaterThan(Date.parse(syncedAt))
+  })
+
+  it('C refuses a task that is not deleted', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ id: 'task-1' }))
+    const { isError, text } = await callTool(t, 'restore_task', { id: 'task-1' })
+    expect(isError).toBe(true)
+    expect(text).toContain('no deleted task found')
+  })
+
+  it('D is found through find_task with includeDeleted', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.tasks.upsertTask, taskArgs({ deletedOn: '2025-01-01T00:00:00.000Z', id: 'gone', name: 'cuisine' }))
+    const { value } = await callTool(t, 'find_task', { includeDeleted: true, query: 'cuisine' })
+    expect(value?.matchCount).toBe(1)
   })
 })
 
