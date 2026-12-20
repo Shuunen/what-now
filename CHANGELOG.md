@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update the dependencies, pnpm to 12.28.0 and Node to 26.15.0, and override `glob`, `minimatch` and `ws` to fix their known advisories
 - Turn off the oxlint `vitest/padding-around-all` and `vitest/padding-around-expect-groups` rules and put a hyphen before the `@param` descriptions
 
+## [3.4.0] - 2026-12-20
+
+### Added in 3.4.0
+
+- MCP server: new `set_completion_date` tool to correct the date a task was last done (today or earlier)
+- MCP server: new `restore_task` tool to bring back a deleted task, and `find_task` can now search deleted tasks with `includeDeleted`
+- A `deploy-convex` GitHub workflow that deploys the Convex functions whenever `convex/` changes on `master`, using the `CONVEX_DEPLOY_KEY` repository secret
+
 ## [3.3.3] - 2026-11-26
 
 ### Changed in 3.3.3
@@ -155,7 +163,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Migrated the project back out of the monorepo into its own repository
 
-[Unreleased]: https://github.com/Shuunen/what-now/compare/v3.3.3...HEAD
+[Unreleased]: https://github.com/Shuunen/what-now/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/Shuunen/what-now/compare/v3.3.3...v3.4.0
 [3.3.3]: https://github.com/Shuunen/what-now/compare/v3.3.2...v3.3.3
 [3.3.2]: https://github.com/Shuunen/what-now/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/Shuunen/what-now/compare/v3.3.0...v3.3.1

@@ -6,6 +6,9 @@ export const maxTaskTextLength = 150
 /** a rhythm the recurrence math understands: an optional quantity, then a unit */
 const rhythmRegex = /^(?:[1-9]\d{0,2}-?)?(?:day|week|month|year)s?$/u
 
+/** a calendar day, as stored in `completedOn` */
+const dateRegex = /^\d{4}-\d{2}-\d{2}$/u
+
 /**
  * Read a string argument, ignoring anything the client sent that is not actually a string.
  * @param value - the raw argument value
@@ -38,6 +41,20 @@ export function rhythmArg(value: unknown, fallback: string) {
   const rhythm = textArg(value, fallback).trim()
   invariant(rhythm === 'yes' || rhythmRegex.test(rhythm), `"${rhythm}" is not a valid rhythm — use "day", "week", "month", "year", "2-days", "3-weeks", "2-months" and so on, or "yes" for a one-time task`)
   return rhythm
+}
+
+/**
+ * Read a calendar date argument, refusing anything that is not a real past or present day.
+ * @param value - the raw argument value
+ * @param today - today's iso10 date, the latest accepted day
+ * @returns the validated iso10 date @example "2025-01-19"
+ */
+export function dateArg(value: unknown, today: string) {
+  const date = textArg(value).trim()
+  const isRealDay = dateRegex.test(date) && new Date(`${date}T00:00:00.000Z`).toISOString().startsWith(date)
+  invariant(isRealDay, `"${date}" is not a valid date — use the YYYY-MM-DD format, e.g. "2025-01-19"`)
+  invariant(date <= today, `"${date}" is in the future — a completion date cannot be after today (${today})`)
+  return date
 }
 
 /**

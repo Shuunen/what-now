@@ -46,6 +46,17 @@ function toTaskFields(row: Doc<'tasks'>) {
 }
 
 /**
+ * The sync stamp for a write made now: always strictly after the stored one, so a device with a fast
+ * clock cannot make the change lose the client-side last-write-wins merge.
+ * @param storedSyncedAt - the `syncedAt` currently stored on the task
+ * @returns the new iso timestamp
+ */
+function nextSyncedAt(storedSyncedAt: string) {
+  const stored = Date.parse(storedSyncedAt)
+  return new Date(Number.isNaN(stored) ? Date.now() : Math.max(Date.now(), stored + 1)).toISOString()
+}
+
+/**
  * Health-check the deployment and report its schema version, so the frontend can tell "wrong URL"
  * (network/parse failure before this even returns) apart from "stale deployment that predates a
  * schema change" (this returns, but with an older `schemaVersion` than the app expects) before it
@@ -111,13 +122,35 @@ export const patchTask = mutation({
       .withIndex('by_task_id', matcher => matcher.eq('id', id))
       .unique()
     if (existing?.deletedOn !== '') throw new Error(`no task found with id "${id}"`)
-    const stored = Date.parse(existing.syncedAt)
-    const syncedAt = new Date(Number.isNaN(stored) ? Date.now() : Math.max(Date.now(), stored + 1)).toISOString()
+    const syncedAt = nextSyncedAt(existing.syncedAt)
     // oxlint-disable-next-line no-underscore-dangle -- `_id` is Convex's own generated field name, not ours to rename
     await ctx.db.patch(existing._id, { ...changes, syncedAt })
     // oxlint-disable-next-line no-underscore-dangle -- `_id` is Convex's own generated field name, not ours to rename
     const written = await ctx.db.get(existing._id)
     if (written === null) throw new Error(`task "${id}" vanished during its own patch`)
+    return toTaskFields(written)
+  },
+  returns: v.object(taskFields),
+})
+
+/**
+ * Bring a soft-deleted task back: clears `deletedOn` and stamps the sync clock, so the restore wins
+ * the client-side last-write-wins merge over the stale "deleted" copy on other devices. Every other
+ * field, completion date included, is kept as it was when the task was deleted.
+ */
+export const restoreTask = mutation({
+  args: { id: v.string() },
+  handler: async (ctx, { id }) => {
+    const existing = await ctx.db
+      .query('tasks')
+      .withIndex('by_task_id', matcher => matcher.eq('id', id))
+      .unique()
+    if (existing === null || existing.deletedOn === '') throw new Error(`no deleted task found with id "${id}"`)
+    // oxlint-disable-next-line no-underscore-dangle -- `_id` is Convex's own generated field name, not ours to rename
+    await ctx.db.patch(existing._id, { deletedOn: '', syncedAt: nextSyncedAt(existing.syncedAt) })
+    // oxlint-disable-next-line no-underscore-dangle -- `_id` is Convex's own generated field name, not ours to rename
+    const written = await ctx.db.get(existing._id)
+    if (written === null) throw new Error(`task "${id}" vanished during its own restore`)
     return toTaskFields(written)
   },
   returns: v.object(taskFields),

@@ -1,7 +1,7 @@
 import { invariant } from 'es-toolkit'
 import { api } from './_generated/api'
 import type { ActionCtx } from './_generated/server'
-import { capText, maxTaskTextLength, normalize, numberArg, rhythmArg, textArg } from './args'
+import { capText, dateArg, maxTaskTextLength, normalize, numberArg, rhythmArg, textArg } from './args'
 import { byCoachPriority, computeProgressPercent, dateIso10, daysAgoIso10, daysRecurrence, isTaskActive, overdueDays } from './recurrence'
 
 /** how many tasks `find_task` returns at most, keeping a spoken answer short */
@@ -58,7 +58,13 @@ export const tools: McpTool[] = [
   },
   {
     description: 'Search every task by name or reason, including ones not due today, so a task the user mentions out loud can be resolved to its id. Use this when the user refers to something that was not in the get_today list.',
-    inputSchema: schema({ query: { description: 'Words to look for in the task name or reason, case- and accent-insensitive.', type: 'string' } }, ['query']),
+    inputSchema: schema(
+      {
+        includeDeleted: { description: 'Set to true to search only deleted tasks, to find the id of one to restore with restore_task. Defaults to false.', type: 'boolean' },
+        query: { description: 'Words to look for in the task name or reason, case- and accent-insensitive.', type: 'string' },
+      },
+      ['query'],
+    ),
     name: 'find_task',
   },
   {
@@ -75,6 +81,12 @@ export const tools: McpTool[] = [
     name: 'add_task',
   },
   { description: 'Mark a task as done today. A one-time task ("yes") is finished for good; a recurring one simply resets its clock.', inputSchema: schema({ id: idArg }, ['id']), name: 'complete_task' },
+  {
+    description:
+      'Correct the completion date of a task, e.g. when the user did it yesterday or last week but only says so now. Sets the date the task was last done, so its next due date is recomputed from it. The date cannot be in the future. Use complete_task for "done today".',
+    inputSchema: schema({ date: { description: 'The day the task was actually done, as YYYY-MM-DD, today or earlier.', type: 'string' }, id: idArg }, ['id', 'date']),
+    name: 'set_completion_date',
+  },
   { description: 'Undo a completion: the task becomes due again immediately.', inputSchema: schema({ id: idArg }, ['id']), name: 'uncomplete_task' },
   {
     description:
@@ -96,6 +108,7 @@ export const tools: McpTool[] = [
     name: 'update_task',
   },
   { description: 'Soft-delete a task. It is hidden everywhere but kept in storage, so it stays recoverable. Always confirm with the user out loud before calling this.', inputSchema: schema({ id: idArg }, ['id']), name: 'delete_task' },
+  { description: 'Bring back a task deleted with delete_task, as it was. Get its id from the delete_task answer, or from find_task with includeDeleted set to true.', inputSchema: schema({ id: idArg }, ['id']), name: 'restore_task' },
 ]
 
 /**
@@ -200,7 +213,8 @@ const handlers: Record<string, (input: ToolInput) => Promise<string>> = {
   find_task: ({ args, tasks }) => {
     const query = normalize(textArg(args.query).trim())
     invariant(query !== '', 'find_task needs a non-empty query')
-    const matches = tasks.filter(task => task.deletedOn === '' && (normalize(task.name).includes(query) || normalize(task.reason ?? '').includes(query)))
+    const isDeleted = args.includeDeleted === true
+    const matches = tasks.filter(task => (task.deletedOn !== '') === isDeleted && (normalize(task.name).includes(query) || normalize(task.reason ?? '').includes(query)))
     return Promise.resolve(JSON.stringify({ matchCount: matches.length, matches: matches.slice(0, maxSearchResults).map(task => summarize(task)) }))
   },
   get_today: ({ tasks }) => {
@@ -216,6 +230,19 @@ const handlers: Record<string, (input: ToolInput) => Promise<string>> = {
       }),
     )
   },
+  restore_task: async ({ args, ctx, tasks }) => {
+    const id = textArg(args.id)
+    const deleted = tasks.find(candidate => candidate.id === id && candidate.deletedOn !== '')
+    invariant(deleted, `no deleted task found with id "${id}" — call find_task with includeDeleted set to true to get a real id`)
+    const restored = await ctx.runMutation(api.tasks.restoreTask, { id })
+    return JSON.stringify({ restored: summarize(restored) })
+  },
+  set_completion_date: withTask(async ({ args, ctx, task, tasks }) => {
+    const completedOn = dateArg(args.date, dateIso10())
+    const updated = await patchTask(ctx, task.id, { completedOn, isDone: task.once === 'yes' })
+    const after = tasks.map(item => (item.id === updated.id ? updated : item))
+    return JSON.stringify({ completionDateSet: summarize(updated), progressPercent: computeProgressPercent(after) })
+  }),
   set_reason: withTask(async ({ args, ctx, task }) => {
     const reason = capText(textArg(args.reason).trim())
     invariant(reason !== '', 'set_reason needs a non-empty reason')
